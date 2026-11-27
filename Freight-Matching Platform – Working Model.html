@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Freight-Matching Platform – Working Model</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--tx:#14181f;--mut:#667085;--bd:#dfe3ea;--ac:#0b6b5d;--acx:#fff;--ok:#157f3b;--wn:#b25e09;--er:#c0262d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#10141a;--card:#181e27;--tx:#e8ecf2;--mut:#98a2b3;--bd:#2a3340;--ac:#3cc3ac;--acx:#06201b;--ok:#4cd07d;--wn:#f0a24a;--er:#ff6b70;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#10141a;--card:#181e27;--tx:#e8ecf2;--mut:#98a2b3;--bd:#2a3340;--ac:#3cc3ac;--acx:#06201b;--ok:#4cd07d;--wn:#f0a24a;--er:#ff6b70;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:18px 16px 8px;max-width:980px;margin:auto}h1{font-size:20px;margin:0}header p{margin:2px 0 0;color:var(--mut);font-size:13px}
+nav{display:flex;gap:6px;overflow-x:auto;padding:8px 16px;max-width:980px;margin:auto}
+nav button{white-space:nowrap;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:7px 12px;border-radius:20px;cursor:pointer;font:inherit;font-size:13px}
+nav button.on{background:var(--ac);color:var(--acx);border-color:var(--ac)}
+main{max-width:980px;margin:auto;padding:8px 16px 40px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 4px}.sub{color:var(--mut);font-size:12.5px;margin:0 0 10px}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px}
+label{display:block;font-size:12px;color:var(--mut);margin-bottom:2px}
+input,select{width:100%;padding:7px 8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg);color:var(--tx);font:inherit}
+button.b{background:var(--ac);color:var(--acx);border:0;border-radius:8px;padding:8px 12px;cursor:pointer;font:inherit;font-weight:600;margin:4px 6px 0 0}
+button.b.s{background:transparent;color:var(--tx);border:1px solid var(--bd)}button.b.d{background:var(--er);color:#fff}button.b:disabled{opacity:.4;cursor:not-allowed}
+.steps{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0 10px}.st{font-size:11.5px;padding:3px 9px;border-radius:12px;border:1px solid var(--bd);color:var(--mut)}
+.st.done{background:var(--ok);color:#fff;border-color:var(--ok)}.st.cur{border-color:var(--ac);color:var(--ac);font-weight:700}
+.log{font:12.5px/1.45 ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px;max-height:170px;overflow:auto}
+.log div{margin:1px 0}.ok{color:var(--ok)}.wn{color:var(--wn)}.er{color:var(--er)}
+.tw{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:12.5px}th,td{padding:5px 8px;border-bottom:1px solid var(--bd);text-align:left;white-space:nowrap}th{color:var(--mut);font-weight:600}
+.tag{display:inline-block;font-size:11px;padding:1px 7px;border-radius:10px;border:1px solid var(--bd);margin-right:3px}
+.big{font-size:24px;font-weight:700}.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.pill{padding:2px 9px;border-radius:10px;font-size:12px;font-weight:600;color:#fff}.p-ok{background:var(--ok)}.p-wn{background:var(--wn)}.p-er{background:var(--er)}
+.hide{display:none}
+</style></head><body>
+<header><h1>Freight-Matching Platform – live working model</h1>
+<p>Interactive simulation of the SRS v1.0 rules (Live Unloading only). Prototype logic runs in your browser; no real payments or APIs.</p></header>
+<nav id="nav"></nav>
+<main>
+<section id="t-trip">
+ <div class="card"><h2>1 · Load &amp; trip lifecycle (FR-2, FR-3, FR-4)</h2>
+ <p class="sub">Post a load, match it using equipment tags and compliance status, pre-authorize funds, then walk the trip through each stage.</p>
+ <div class="g">
+  <div><label>Load type</label><select id="ltype"><option>FTL</option><option>LTL</option></select></div>
+  <div><label>Required equipment tag (FR-2.5)</label><select id="ltag"><option>Open Top</option><option>Closed Body</option><option>Reefer</option><option>Flatbed</option></select></div>
+  <div><label>Base freight (₹)</label><input id="base" type="number" value="50000" min="1000"></div>
+  <div><label>Holding Pen expiry (sec, demo)</label><input id="hp" type="number" value="20" min="5"></div>
+ </div>
+ <div class="steps" id="steps"></div>
+ <div id="actions"></div>
+ <div id="pen" class="hide" style="margin-top:8px"><b>Holding Pen:</b> <span id="pent"></span>
+  <button class="b s" onclick="upgrade()">Upgrade to FTL contract (FR-2.4)</button></div>
+ <div class="log" id="log" style="margin-top:10px"></div></div>
+ <div class="card"><h2>Carriers (live eligibility)</h2><div class="tw"><table id="ct"></table></div></div>
+ <div class="card"><h2>Double-entry ledger (FR-4.2) <span id="bal" class="tag"></span></h2>
+ <p class="sub">Provider references are not used here; the internal ledger is the source of truth. Repeated commands are ignored by idempotency key (FR-4.6).</p>
+ <div class="tw"><table id="lt"></table></div></div>
+</section>
+
+<section id="t-det" class="hide">
+ <div class="card"><h2>2 · Geofence arrival &amp; hysteresis (FR-5.1, 5.2)</h2>
+ <p class="sub">100 m destination circle. Arrival is confirmed only after 3 consecutive inside pings within a 3-minute window. GPS noise resets the streak.</p>
+ <div class="row"><button class="b" onclick="ping(1)">Ping inside (+1 min)</button><button class="b s" onclick="ping(0)">Ping outside / noisy (+1 min)</button><button class="b s" onclick="pingReset()">Reset</button></div>
+ <div class="row" style="margin-top:8px"><div class="big" id="gstate">Not arrived</div></div>
+ <div class="log" id="plog" style="margin-top:8px"></div></div>
+ <div class="card"><h2>3 · Detention calculator (FR-5.3 – 5.7)</h2>
+ <p class="sub">Free time is 3 h of <i>counted</i> time. Counting pauses outside operating hours, on weekends and on holidays. Warning at 2 h 45 min. Rate range ₹1–₹2/min.</p>
+ <div class="g">
+  <div><label>Arrival confirmed at</label><input id="arr" type="datetime-local" value="2026-11-24T14:30"></div>
+  <div><label>Delivery OTP recorded at</label><input id="otp" type="datetime-local" value="2026-11-25T10:15"></div>
+  <div><label>Shipper opens</label><input id="oh1" type="time" value="09:00"></div>
+  <div><label>Shipper closes</label><input id="oh2" type="time" value="18:00"></div>
+  <div><label>Rate ₹/min (1–2)</label><input id="rate" type="number" step="0.1" min="1" max="2" value="1.5"></div>
+  <div><label>Holiday date (optional)</label><input id="hol" type="date"></div>
+  <div><label>Weekends paused</label><select id="wk"><option value="1">Yes (Sat &amp; Sun)</option><option value="0">No</option></select></div>
+ </div>
+ <button class="b" onclick="calcDet()">Calculate</button>
+ <div id="detout" style="margin-top:10px"></div></div>
+</section>
+
+<section id="t-safe" class="hide">
+ <div class="card"><h2>4 · Pre-flight check (FR-6.1 – 6.3)</h2>
+ <div class="g"><div><label>Hours before pickup</label><input id="pf-h" type="number" value="3" step="0.5"></div>
+ <div><label>Distance moved toward pickup (km)</label><input id="pf-d" type="number" value="0"></div>
+ <div><label>Minimum movement threshold (km, configurable)</label><input id="pf-t" type="number" value="5"></div></div>
+ <button class="b" onclick="pre()">Evaluate</button><div id="pfo" class="log" style="margin-top:8px"></div></div>
+ <div class="card"><h2>5 · GPS anomaly &amp; SOS (FR-6.4 – 6.7)</h2>
+ <div class="g"><div><label>Deviation from mapped route (km)</label><input id="dev" type="number" value="2" step="0.5"></div>
+ <div><label>GPS accuracy (m)</label><input id="acc" type="number" value="25"></div>
+ <div><label>Stationary on highway (min)</label><input id="stat" type="number" value="20"></div>
+ <div><label>Location</label><select id="zone"><option value="hw">Open highway</option><option value="dhaba">Registered Dhaba</option><option value="toll">Toll Plaza</option></select></div></div>
+ <button class="b" onclick="anom()">Evaluate anomalies</button><button class="b d" onclick="sos()">🆘 SOS panic</button>
+ <div id="ano" class="log" style="margin-top:8px"></div></div>
+</section>
+
+<section id="t-comp" class="hide">
+ <div class="card"><h2>6 · Compliance Vault (FR-7)</h2>
+ <p class="sub">Edit days-to-expiry for each document. T-minus 7 raises a warning; the nightly job suspends expired carriers, who then drop out of matching (FR-7.5). History stays intact.</p>
+ <div id="docs"></div><button class="b" onclick="nightly()">Run nightly job</button>
+ <div id="clog" class="log" style="margin-top:8px"></div></div>
+</section>
+
+<section id="t-otp" class="hide">
+ <div class="card"><h2>7 · Offline cryptographic OTP (FR-8.4, 8.5, NFR-5.15)</h2>
+ <p class="sub">The device derives a token with HMAC-SHA-256 (WebCrypto) from a device-bound key, shipment, stop and a 5-minute window. The server recomputes it, rejects replays and wrong context.</p>
+ <div class="g"><div><label>Shipment</label><input id="o-s" value="SHP-1042"></div>
+ <div><label>Stop</label><select id="o-st"><option>STOP-1</option><option>STOP-2</option><option>STOP-3</option></select></div>
+ <div><label>Verify against stop</label><select id="o-vs"><option>STOP-1</option><option>STOP-2</option><option>STOP-3</option></select></div>
+ <div><label>Clock skew at verify (minutes)</label><input id="o-sk" type="number" value="0"></div></div>
+ <button class="b" onclick="gen()">Generate on device (offline)</button><button class="b s" onclick="ver()">Server verify</button>
+ <div class="row" style="margin-top:8px"><div class="big" id="otpv">——</div></div>
+ <div class="log" id="olog" style="margin-top:8px"></div></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id),inr=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const TABS=[['trip','Trip & money'],['det','Detention'],['safe','Safety'],['comp','Compliance'],['otp','Offline OTP']];
+$('nav').innerHTML=TABS.map(t=>`<button data-t="${t[0]}">${t[1]}</button>`).join('');
+$('nav').onclick=e=>{const t=e.target.dataset.t;if(!t)return;TABS.forEach(x=>$('t-'+x[0]).classList.toggle('hide',x[0]!=t));[...$('nav').children].forEach(b=>b.classList.toggle('on',b.dataset.t==t));};
+$('nav').firstChild.click();
+
+/* ---------- carriers & compliance ---------- */
+const DOCS=['RC','DL','PUC','Insurance'];
+const C=[{n:'Ravi Transport',tags:['Open Top','Flatbed'],d:[200,90,60,120]},
+{n:'Sunil Logistics',tags:['Closed Body'],d:[300,150,5,200]},
+{n:'Meena Carriers',tags:['Open Top','Closed Body'],d:[100,40,80,30]},
+{n:'Arjun Cold Chain',tags:['Reefer','Closed Body'],d:[400,300,200,100]}];
+const stat=c=>Math.min(...c.d)<0?'S':Math.min(...c.d)<=7?'W':'O';
+function drawDocs(){$('docs').innerHTML='<div class="tw"><table><tr><th>Carrier</th>'+DOCS.map(d=>`<th>${d} days left</th>`).join('')+'<th>Status</th></tr>'+
+C.map((c,i)=>`<tr><td>${c.n}</td>`+c.d.map((v,j)=>`<td><input type="number" style="width:84px" value="${v}" onchange="C[${i}].d[${j}]=+this.value;drawC();drawDocs()"></td>`).join('')+`<td>${pill(c)}</td></tr>`).join('')+'</table></div>';}
+const pill=c=>{const s=stat(c);return s=='S'?'<span class="pill p-er">SUSPENDED</span>':s=='W'?'<span class="pill p-wn">T-7 WARNING</span>':'<span class="pill p-ok">ACTIVE</span>'};
+function nightly(){const l=$('clog');l.innerHTML='';C.forEach(c=>{DOCS.forEach((d,j)=>{if(c.d[j]<0)add(l,`${c.n}: ${d} expired → account suspended, new dispatch blocked (audit event written)`,'er');else if(c.d[j]<=7)add(l,`${c.n}: ${d} expires in ${c.d[j]} d → push/SMS warning sent`,'wn')})});if(!l.innerHTML)add(l,'All documents valid.','ok');drawC();}
+function add(el,t,k){el.insertAdjacentHTML('beforeend',`<div class="${k||''}">${new Date().toLocaleTimeString()} · ${t}</div>`);el.scrollTop=1e9}
+function eligible(excl){const tag=$('ltag').value;return C.filter(c=>stat(c)!='S'&&c.tags.includes(tag)&&c!==excl)}
+function drawC(){const tag=$('ltag').value;$('ct').innerHTML='<tr><th>Carrier</th><th>Equipment tags</th><th>Compliance</th><th>Eligible for load</th></tr>'+C.map(c=>{const ok=stat(c)!='S'&&c.tags.includes(tag);return `<tr><td>${c.n}</td><td>${c.tags.map(t=>`<span class="tag">${t}</span>`).join('')}</td><td>${pill(c)}</td><td class="${ok?'ok':'er'}">${ok?'Yes':'No – '+(stat(c)=='S'?'suspended':'missing '+tag)}</td></tr>`}).join('')}
+$('ltag').onchange=drawC;
+
+/* ---------- trip state machine & ledger ---------- */
+const STEPS=['Posted','Matched','Pre-authorized','Pickup OTP','In transit','Arrived','Delivered','Settled'];
+let S,L,keys,carrier,det=0,penT;
+function reset(){S=0;L=[];keys=new Set();carrier=null;det=0;clearInterval(penT);$('pen').classList.add('hide');$('log').innerHTML='';add($('log'),'Load posted. Waiting for matching.');render();}
+function post(key,desc,dr,cr,amt){if(keys.has(key)){add($('log'),`Duplicate command "${key}" ignored (idempotent)`,'wn');return false}keys.add(key);L.push({desc,dr,cr,amt});return true}
+const base=()=>Math.max(0,+$('base').value||0);
+function render(){$('steps').innerHTML=STEPS.map((s,i)=>`<span class="st ${i<S?'done':i==S?'cur':''}">${s}</span>`).join('');
+const A={0:[['Run matching','match()']],1:[['Pre-authorize freight funds','preauth()'],['Carrier fails pre-dispatch check (surge)','surge()','s']],
+2:[['Verify Pickup OTP + video + liveness','pickup()'],['Click again (test idempotency)','preauth()','s']],3:[['Start transit','S=4;render()']],
+4:[['Driver enters destination geofence','S=5;render();add($("log"),"Arrival confirmed (see Detention tab for the rules)")']],
+5:[['Delivery OTP – normal','deliver(0)'],['Receiver logs shortage','deliver(1)','s'],['Receiver rejects cargo entirely','reject()','s']],
+6:[['Run final settlement','settle()']],7:[['Start a new trip','reset()']]};
+$('actions').innerHTML=(A[S]||[]).map(a=>`<button class="b ${a[2]||''}" onclick="${a[1]}">${a[0]}</button>`).join('');
+$('lt').innerHTML='<tr><th>#</th><th>Entry</th><th>Debit</th><th>Credit</th><th>Amount</th></tr>'+L.map((e,i)=>`<tr><td>${i+1}</td><td>${e.desc}</td><td>${e.dr}</td><td>${e.cr}</td><td>${inr(e.amt)}</td></tr>`).join('');
+const t=L.reduce((a,e)=>a+e.amt,0);$('bal').textContent='Debits '+inr(t)+' = Credits '+inr(t);drawC();}
+function match(){const l=$('log'),el=eligible();const type=$('ltype').value;
+ if(el.length){carrier=el[0];add(l,`Matched with ${carrier.n} (tag ${$('ltag').value} ✔, compliance ✔)`,'ok');S=1;render()}
+ else if(type=='LTL'){add(l,'No immediate LTL match → moved to Holding Pen with expiry timer (FR-2.2, 2.3)','wn');pen()}
+ else add(l,'No eligible carrier. Try another tag, or fix compliance on the Compliance tab.','er')}
+function pen(){let t=+$('hp').value;$('pen').classList.remove('hide');clearInterval(penT);const u=()=>$('pent').textContent=`expires in ${t}s`;u();
+ penT=setInterval(()=>{t--;u();if(t<=0){clearInterval(penT);add($('log'),'Holding Pen expired → prompting Shipper to upgrade to FTL contract (FR-2.4)','wn')}},1000)}
+function upgrade(){clearInterval(penT);$('pen').classList.add('hide');$('ltype').value='FTL';add($('log'),'Shipment converted to FTL. Re-run matching.','ok')}
+function preauth(){if(S<1)return;if(post('PREAUTH-1','Freight pre-authorization hold','Shipper Hold','Platform Escrow',base())){add($('log'),`Pre-auth of ${inr(base())} succeeded; dispatch can be confirmed (FR-4.1)`,'ok');S=2;render()}}
+function surge(){const bad=carrier;carrier=null;const el=eligible(bad);add($('log'),`${bad.n} failed a critical pre-dispatch check. Priority Surge Match started (FR-2.6)`,'wn');
+ if(el.length){carrier=el[0];add($('log'),`Surge matched with ${carrier.n}`,'ok')}else{add($('log'),'No replacement available; load returns to pool.','er');S=0;L=[];keys=new Set()}render()}
+function pickup(){const adv=base()*.4;if(post('ADV-40','40% advance → locked Fuel/FASTag wallet (non-withdrawable)','Platform Escrow','Locked Fuel Wallet',adv)){add($('log'),`Pickup OTP verified. ${inr(adv)} (exactly 40%) released to restricted wallet – no cash-out path (FR-4.3, 4.4)`,'ok');S=3;render()}}
+function deliver(short){window.short=short;if(short){add($('log'),'Shortage OTP closes delivery workflow (FR-9.2)','wn')}else add($('log'),'Delivery OTP verified','ok');S=6;render()}
+function reject(){add($('log'),'Cargo rejected. Reverse-logistics contract generated once (idempotent, FR-9.4, 9.5)','er');post('RL-1','Return-transport contract reserve','Platform Escrow','Return Freight Reserve',base()*.5);window.short=1;S=6;render()}
+function settle(){const b=base(),pay=b+det,adv=b*.4;let left;
+ if(det>0)post('DET-1','Detention charged to Shipper','Shipper Receivable','Carrier Payable',det);
+ if(window.short){const rel=pay*.9-adv,lock=pay*.1;post('SH-REL','90% payout released (net of advance)','Platform Escrow','Carrier Payable',rel);post('SH-LOCK','10% locked in dispute escrow (FR-9.3)','Platform Escrow','Dispute Escrow',lock);add($('log'),`Released ${inr(rel)} now + ${inr(adv)} advance = 90%; ${inr(lock)} held for review`,'wn')}
+ else{post('FIN','Final payout (remaining 60%)','Platform Escrow','Carrier Payable',pay-adv);add($('log'),`Final payout ${inr(pay)} = freight ${inr(b)} + detention ${inr(det)}`,'ok')}
+ window.short=0;S=7;render()}
+
+/* ---------- geofence ---------- */
+let P=[],clk=0;
+function ping(i){clk++;P.push({t:clk,i});const l=$('plog');add(l,`t+${clk} min · ping ${i?'INSIDE 100 m circle':'outside / noisy'}`,i?'ok':'wn');
+ const last=P.slice(-3);if(last.length==3&&last.every(p=>p.i)&&last[2].t-last[0].t<=3){$('gstate').innerHTML='<span class="ok">Arrival CONFIRMED</span>';add(l,'3 consecutive inside pings within 3 min → arrival confirmed, detention clock starts','ok')}
+ else{const run=[...P].reverse().findIndex(p=>!p.i);const n=run<0?P.length:run;$('gstate').textContent=`Not arrived (${Math.min(n,3)}/3 consecutive)`}}
+function pingReset(){P=[];clk=0;$('plog').innerHTML='';$('gstate').textContent='Not arrived'}
+
+/* ---------- detention ---------- */
+function mins(h){const[a,b]=h.split(':');return +a*60+ +b}
+function calcDet(){const a=new Date($('arr').value),o=new Date($('otp').value);let r=Math.min(2,Math.max(1,+$('rate').value||1));
+ const s=mins($('oh1').value),e=mins($('oh2').value),wk=$('wk').value=='1',hol=$('hol').value;
+ if(!(o>a)){$('detout').innerHTML='<span class="er">OTP time must be after arrival.</span>';return}
+ let counted=0,warnAt=null,freeEnd=null;const ms=a.getTime();
+ for(let t=ms;t<o.getTime();t+=60000){const d=new Date(t),m=d.getHours()*60+d.getMinutes(),day=d.getDay();
+  const ds=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+  if(m<s||m>=e||(wk&&(day==0||day==6))||ds==hol)continue;counted++;if(counted==165&&!warnAt)warnAt=d;if(counted==180&&!freeEnd)freeEnd=d}
+ const over=Math.max(0,counted-180),ch=over*r,wall=Math.round((o-a)/60000);
+ det=ch;const f=d=>d?d.toLocaleString([], {day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'–';
+ $('detout').innerHTML=`<div class="g"><div class="card"><label>Wall-clock elapsed</label><div class="big">${Math.floor(wall/60)}h ${wall%60}m</div></div>
+ <div class="card"><label>Counted detention time</label><div class="big">${Math.floor(counted/60)}h ${counted%60}m</div></div>
+ <div class="card"><label>Detention charge @ ₹${r}/min</label><div class="big ${ch?'er':'ok'}">${inr(ch)}</div></div></div>
+ <div class="log"><div class="${warnAt?'wn':''}">2h45 warning (push/SMS/WhatsApp): ${warnAt?'sent at '+f(warnAt):'not reached'}</div>
+ <div>Free time (3h counted) ends: ${f(freeEnd)}</div><div>Paused minutes (outside hours/weekend/holiday): ${wall-counted}</div>
+ <div class="ok">Charge ${ch?'will be appended to the Trip tab settlement (billed to Shipper, FR-5.7)':'is zero – OTP recorded within free time'}</div></div>`}
+
+/* ---------- safety ---------- */
+function pre(){const l=$('pfo');l.innerHTML='';const h=+$('pf-h').value,d=+$('pf-d').value,t=+$('pf-t').value;
+ add(l,`Monitoring window opens ${h}h before pickup (FR-6.1)`);
+ if(d>=t)add(l,`Moved ${d} km ≥ ${t} km threshold → on track`,'ok');else{add(l,`Moved ${d} km < ${t} km → Pre-Flight Ping sent to driver`,'wn');add(l,'If the ping is missed per policy: assignment auto-cancelled, Priority Surge Match started (FR-6.3)','er')}}
+function anom(){const l=$('ano');l.innerHTML='';const dev=+$('dev').value,acc=+$('acc').value,st=+$('stat').value,z=$('zone').value;let n=0;
+ if(acc>100)add(l,`GPS accuracy ${acc} m too poor → deviation check skipped to avoid false alert`,'wn');
+ else if(dev>5){add(l,`Route deviation ${dev} km > 5 km → alert to Fleet Manager`,'er');n++}else add(l,`Deviation ${dev} km within 5 km`,'ok');
+ if(z!='hw')add(l,`Stationary inside registered ${z=='dhaba'?'Dhaba':'Toll Plaza'} → excluded (FR-6.5)`,'ok');
+ else if(st>45){add(l,`Highway stop ${st} min > 45 → alert to Fleet Manager`,'er');n++}else add(l,`Stop ${st} min within limit`,'ok');
+ add(l,n?`${n} escalation(s) generated`:'No escalations',n?'er':'ok')}
+function sos(){const l=$('ano');add(l,'🆘 SOS received → high-priority escalation to Fleet Manager + Admin, location snapshot saved, immutable audit event written (FR-6.7)','er')}
+
+/* ---------- offline OTP ---------- */
+const KEY=crypto.subtle.importKey('raw',new TextEncoder().encode('device-bound-secret-demo'),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+const used=new Set();let cur=null;
+async function tok(sh,st,w){const k=await KEY,s=await crypto.subtle.sign('HMAC',k,new TextEncoder().encode(`${sh}|${st}|${w}`));
+ return String(new DataView(s).getUint32(0)%1e6).padStart(6,'0')}
+const win=(off=0)=>Math.floor((Date.now()+off*60000)/300000);
+async function gen(){const sh=$('o-s').value,st=$('o-st').value,w=win();const t=await tok(sh,st,w);cur={sh,st,w,t};$('otpv').textContent=t.replace(/(\d{3})(\d{3})/,'$1 $2');
+ add($('olog'),`Device cached token for ${sh}/${st}, valid for window #${w} (5 min). No network needed.`)}
+async function ver(){if(!cur){add($('olog'),'Generate a token first.','wn');return}const l=$('olog'),vs=$('o-vs').value,w=win(+$('o-sk').value);
+ const exp=await tok(cur.sh,vs,cur.w),id=cur.sh+'|'+vs+'|'+cur.w+'|'+cur.t;
+ if(w>cur.w+1)return add(l,'Rejected: token expired (time-bounded)','er');
+ if(exp!==cur.t)return add(l,`Rejected: token bound to ${cur.st}, not ${vs} (context binding)`,'er');
+ if(used.has(id))return add(l,'Rejected: replay detected (nonce already consumed)','er');
+ used.add(id);add(l,'Accepted: delivery confirmed and reconciled with server. Token now burned.','ok')}
+
+drawDocs();reset();
+</script></body></html>
